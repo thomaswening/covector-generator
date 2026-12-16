@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Covector cover generator</title>
+<meta name="claude:search" content="A cover and slide generator for techno set artwork. In Cover mode, type a set title and subtitle to get a 3000 pixel square cover with the bra-psi logo; in Text mode, type text with LaTeX maths and headings to get a square or 16:9 slide on the same generated background. Pick a background pattern, accent and strength, then download a PNG. Dark, minimal black and white artwork maker, like a mix cover or a maths slide template.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0b;--panel:#151515;--line:#2a2a2a;--ink:#ededed;--mute:#9a9a9a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#out #outimg{width:100%}
+  .pv{position:sticky;top:0;z-index:2;background:var(--bg);margin:0 calc(-1*max(4vw,16px));padding:8px max(4vw,16px)}
+  .pv canvas{width:auto;max-width:100%;max-height:40vh;margin:0 auto;box-shadow:none}}
+h1{font-weight:500;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px}
+p{margin:0 0 20px;color:var(--mute)}
+canvas{width:auto;max-width:100%;max-height:88vh;height:auto;display:block;margin:0 auto;background:#000;box-shadow:0 30px 80px #000c}
+.pre{display:inline-flex}.pre button:first-child{border-radius:6px 0 0 6px}.pre button+button{border-radius:0 6px 6px 0;border-left:0;min-width:44px;color:var(--mute)}
+.row{display:flex;gap:8px}.row input{flex:1}
+label{display:block;font-size:14px;color:var(--mute);margin:18px 0 6px}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+input[type=text]{font-size:18px}
+textarea{min-height:170px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:15px;line-height:1.45}
+input:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button,.act button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#000;border-color:var(--ink)}
+.sw{width:44px;height:44px;padding:0!important;border-radius:50%!important}
+.sw[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px}
+.act{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.act .main{background:var(--ink);color:#000;font-weight:600;border-color:var(--ink)}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink)}
+.hint{font-size:14px;color:var(--mute);margin:6px 0 0}
+.hint code{color:var(--ink)}
+#msg{font-size:14px;color:var(--mute);margin-top:12px;min-height:1.5em}
+#out{margin-top:14px;display:none}
+#out img{width:120px;border:1px solid var(--line)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="pv"><canvas id="cv" width="1200" height="1200" aria-label="Preview"></canvas></div>
+  <section>
+    <h1>Cover generator</h1>
+    <p>The background is generated from your text, so each cover or slide gets its own pattern; Shuffle tries another.</p>
+
+    <div class="seg" id="modes" role="group" aria-label="Mode"></div>
+
+    <div id="coverf">
+      <label for="title">Set title</label>
+      <input type="text" id="title" value="Superposition" maxlength="60" autocomplete="off">
+      <label for="sub">Subtitle (optional)</label>
+      <input type="text" id="sub" value="Live set · December 2026" maxlength="60" autocomplete="off">
+      <label>Format</label>
+      <div class="seg" id="cfmts"></div>
+    </div>
+
+    <div id="textf" hidden>
+      <label for="txt">Text</label>
+      <textarea id="txt" spellcheck="false"></textarea>
+      <div class="hint"><code>$…$</code> inline maths · <code>$$…$$</code> on its own line for an equation · <code># </code> for a heading · empty line for space · <code>\$</code> for a dollar sign</div>
+      <label>Format</label>
+      <div class="seg" id="fmts"></div>
+      <label>Alignment</label>
+      <div class="seg" id="alns"></div>
+    </div>
+
+    <label>Background</label>
+    <div class="seg" id="bgs"></div>
+
+    <label>Accent</label>
+    <div class="seg" id="accs"></div>
+
+    <div id="sliders"></div>
+    <div class="act" style="margin-top:10px">
+      <button id="reset">Reset sliders</button>
+    </div>
+
+    <label for="pname">Presets</label>
+    <div class="seg" id="presets"></div>
+    <div class="row" style="margin-top:8px"><input type="text" id="pname" placeholder="Preset name" maxlength="30" autocomplete="off"><div class="act" style="margin:0"><button id="psave">Save preset</button></div></div>
+    <div class="hint">A preset keeps background, accent, sliders, format and alignment, not the text. Presets are kept in this browser only.</div>
+
+    <div class="act">
+      <button class="main" id="share" hidden>Share / save to phone</button>
+      <button class="main" id="dl">Download PNG</button>
+      <button id="shuf">Shuffle pattern</button>
+    </div>
+    <div id="msg"></div>
+    <div id="out"><img id="outimg" alt="Full-size image"><div style="font-size:14px;color:var(--mute)">Right-click or long-press the image to save it.</div></div>
+  </section>
+</main>
+<script>
+window.MathJax={svg:{fontCache:'none'},startup:{typeset:false,ready(){MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>window.covRender&&window.covRender())}}};
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const MODES=[['cover','Cover'],['text','Text']];
+const FMTS=[['square','Square'],['portrait','4:5'],['story','Story 9:16'],['wide','16:9']];
+// Preview and export sizes per format. 4:5 and 9:16 are Instagram's feed portrait and story shapes.
+const SIZES={square:[[1200,1200],[3000,3000]],portrait:[[960,1200],[2400,3000]],story:[[675,1200],[2160,3840]],wide:[[1600,900],[3840,2160]]};
+const ALNS=[['center','Centre'],['left','Left']];
+const BGS=[['void','Void'],['waves','Wave packet'],['rings','Interference'],['cloud','Orbital']];
+const ACCS=[['#ededed','White'],['#ff2d55','Red'],['#3d8bff','Blue'],['#c6ff3d','Acid']];
+const SAMPLE='# Bra–ket notation\nA covector $\\langle\\psi|$ takes a vector $|\\phi\\rangle$ and returns a number:\n$$\\langle\\psi|\\phi\\rangle = \\int \\psi^*(x)\\,\\phi(x)\\,dx$$';
+const st={mode:'cover',fmt:'square',cfmt:'square',align:'center',bg:'waves',acc:'#ededed',salt:0};
+try{Object.assign(st,JSON.parse(localStorage.getItem('covector')||'{}'))}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('covector-text')||'null');if(s){$('title').value=s.t;$('sub').value=s.s;if(s.x!=null)$('txt').value=s.x}}catch(e){}
+if(!$('txt').value)$('txt').value=SAMPLE;
+
+// Layout fixed by eye on 11 December 2026. ψ and bra in logo units (the 417 px logo grid), title in thousandths of the cover.
+const PSI_X=-11.5,PSI_Y=-5,BRA_X=-16,TITLE_Y=115,ZOOM=140,BGK=180;
+// Offsets saved by earlier versions are now part of the constants above: drop them so they don't apply twice.
+if(!(st.layout>=2)){for(const k of['dx','dy','bx','ty','nudge'])delete st[k]}
+if(!(st.layout>=3)){delete st.zoom;st.layout=3}
+function hash(s){let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+// calm = [centre y, inner radius, outer radius] of the dark area behind the content, as fractions of the short side.
+function background(c,W,H,r,acc,calm){
+  const U=Math.min(W,H);
+  c.fillStyle='#000';c.fillRect(0,0,W,H);
+  c.save();
+  // Strength scales line width and brightness, so the pattern survives being shown as a small thumbnail.
+  const kf=(+st.bgk||BGK)/100,al=a=>Math.min(1,a*kf);
+  c.lineWidth=U/600*kf;
+  if(st.bg==='waves'){
+    const n=30,k=6+r()*10,x0=.3+r()*.4,w=.1+r()*.1,amp=H*(.06+r()*.06),ph=r()*6;
+    for(let i=0;i<n;i++){
+      const y=H*(.06+.88*i/(n-1)),d=Math.exp(-(((i/(n-1))-.5)**2)/.08);
+      c.strokeStyle=`rgba(255,255,255,${al(.14+.4*d)})`;c.beginPath();
+      for(let x=0;x<=W;x+=W/400){const u=x/W,env=Math.exp(-((u-x0)**2)/(2*w*w));
+        const yy=y-amp*d*env*Math.cos(k*Math.PI*u+ph+i*.25);x?c.lineTo(x,yy):c.moveTo(x,yy)}
+      c.stroke()}
+  }else if(st.bg==='rings'){
+    const src=[[r()*W,r()*H*.5],[r()*W,H*.5+r()*H*.5]],step=U/(30+r()*16),far=Math.hypot(W,H)*1.2;
+    src.forEach(([x,y],j)=>{for(let R=step;R<far;R+=step){c.strokeStyle=`rgba(255,255,255,${al(j?.26:.2)})`;c.beginPath();c.arc(x,y,R,0,7);c.stroke()}});
+  }else if(st.bg==='cloud'){
+    const l=1+Math.floor(r()*3),m=Math.floor(r()*(l+1)),cx=W/2,cy=H*.47,sx=Math.min(W/U,1.6);
+    const dot=U/380*kf;
+    for(let i=0;i<16000;i++){
+      const th=r()*Math.PI*2,ph=r()*Math.PI,rad=r()**.5*U*.48;
+      const p=Math.abs(Math.cos(l*th)*Math.sin(ph+m))*Math.exp(-((rad/U-.3)**2)/.02);
+      if(r()<p){c.fillStyle=`rgba(255,255,255,${al(.2+.5*p)})`;c.fillRect(cx+rad*Math.cos(th)*sx,cy+rad*Math.sin(th)*.9,dot,dot)}}
+  }
+  c.restore();
+  // Calm the pattern behind the content, so it can be strong around it without hurting legibility.
+  const [cy,r0,r1]=calm;
+  c.save();c.translate(W/2,H*cy);c.scale(W/U,1);
+  const g=c.createRadialGradient(0,0,U*r0,0,0,U*r1);
+  g.addColorStop(0,'rgba(0,0,0,.84)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(-U,-H,2*U,2*H);
+  c.restore();
+  if(acc!=='#ededed'){c.save();c.globalCompositeOperation='overlay';c.globalAlpha=.55;c.fillStyle=acc;c.fillRect(0,0,W,H);c.restore()}
+}
+
+// Optical centre: the ink-weighted middle of the glyph, so the heavy cup counts more than the thin stem.
+let massCache=null;
+function psiMass(){
+  if(massCache!==null)return massCache;
+  const N=300,base=200,o=document.createElement('canvas');o.width=o.height=N;const x=o.getContext('2d');
+  x.font='italic 500 112px "Cormorant Garamond", Georgia, serif';x.fillStyle='#fff';x.textAlign='center';x.fillText('ψ',N/2,base);
+  const d=x.getImageData(0,0,N,N).data;let sum=0,wy=0;
+  for(let y=0;y<N;y++)for(let i=0;i<N;i++){const a=d[(y*N+i)*4+3];sum+=a;wy+=a*y}
+  const v=sum?base-wy/sum:28;
+  if(document.fonts.check('italic 500 112px "Cormorant Garamond"'))massCache=v;
+  return v;
+}
+function logo(c,cx,cy,u){
+  // u = scale relative to the 417px screenshot
+  c.save();c.translate(cx,cy);c.scale(u,u);c.translate(-210+BRA_X+(+st.bx||0),-173);
+  c.strokeStyle='#f2f2f2';c.fillStyle='#f2f2f2';c.lineCap='butt';c.lineJoin='miter';
+  c.lineWidth=3.2;c.beginPath();c.moveTo(162,100);c.lineTo(118,173);c.lineTo(162,246);c.stroke();
+  c.fillRect(301.5,100,3.2,146);
+  c.font='italic 500 112px "Cormorant Garamond", Georgia, serif';c.textAlign='center';c.textBaseline='alphabetic';
+  c.fillText('ψ',234+PSI_X,173+psiMass()-PSI_Y);
+  c.restore();
+}
+
+function spaced(c,text,x,y,px,track){
+  const chars=[...text],ws=chars.map(ch=>c.measureText(ch).width);
+  const total=ws.reduce((a,b)=>a+b,0)+track*px*(chars.length-1);
+  let cx=x-total/2;chars.forEach((ch,i)=>{c.fillText(ch,cx,y);cx+=ws[i]+track*px});
+}
+
+function fit(c,text,maxW,px,weight,fam){
+  let s=px;do{c.font=`${weight} ${s}px ${fam}`;if(c.measureText(text).width<=maxW)break;s*=.94}while(s>8);return s;
+}
+
+// Other formats than square: the square composition sits in the middle, the background fills the whole frame.
+function drawCover(c,W,H){
+  const t=$('title').value.trim(),sub=$('sub').value.trim(),acc=st.acc,S=Math.min(W,H);
+  background(c,W,H,rng(hash(t.toLowerCase()+'|'+st.salt)),acc,[((H-S)/2+S*.48)/H,.12,.58]);
+  c.save();c.translate((W-S)/2,(H-S)/2);
+  // Content size: scale logo and title around the middle of their group (logo top to subtitle), background stays full size.
+  const z=(+st.zoom||ZOOM)/100,mid=S*.48;
+  c.save();c.translate(S/2,mid);c.scale(z,z);c.translate(-S/2,-mid);
+  logo(c,S/2,S*.34,S/417*.78);
+  c.fillStyle='#f2f2f2';c.textAlign='left';c.textBaseline='alphabetic';
+  c.font=`500 ${S*.034}px Montserrat, sans-serif`;
+  spaced(c,'COVECTOR',S/2,S*.555,S*.034,.42);
+  if(t){
+    c.fillStyle=acc;c.textAlign='center';
+    const px=fit(c,t,S*.82/z,S*.085,600,'Montserrat, sans-serif');
+    const ty=S*(.8-(TITLE_Y+(+st.ty||0))/1000);
+    c.fillText(t,S/2,ty);
+    if(sub){c.fillStyle='rgba(242,242,242,.7)';fit(c,sub,S*.8/z,S*.03,400,'Montserrat, sans-serif');c.fillText(sub,S/2,ty+px*.4+S*.04)}
+  }
+  c.restore();
+  c.restore();
+}
+
+// ---- Text mode: paragraphs, headings and LaTeX (MathJax SVG drawn as images) ----
+const mcache=new Map();
+function math(tex){
+  if(mcache.has(tex))return mcache.get(tex);
+  if(!window.MathJax||!MathJax.tex2svg)return null;
+  let e;
+  try{
+    const svg=MathJax.tex2svg(tex,{display:false}).querySelector('svg');
+    const w=parseFloat(svg.getAttribute('width')),h=parseFloat(svg.getAttribute('height')),d=-(parseFloat(svg.style.verticalAlign)||0);
+    svg.setAttribute('width',w*40+'px');svg.setAttribute('height',h*40+'px');svg.setAttribute('color','#f2f2f2');svg.removeAttribute('style');
+    const img=new Image();e={w,h,d,img,ok:false};
+    e.p=new Promise(res=>{img.onload=()=>{e.ok=true;res();queue()};img.onerror=()=>res()});
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  }catch(err){e=null}
+  mcache.set(tex,e);return e;
+}
+let queued=false;
+function queue(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;render()})}
+
+function blocks(text){
+  return text.replace(/\\\$/g,'\u0001').split('\n').map(l=>{
+    const m=l.match(/^\s*\$\$(.+)\$\$\s*$/);
+    if(m)return{t:'eq',tex:m[1]};
+    if(!l.trim())return{t:'gap'};
+    const h=l.match(/^\s*#\s+(.*)$/);
+    return h?{t:'h',s:h[1]}:{t:'p',s:l};
+  });
+}
+function tokens(s){
+  const out=[];let sp=false;
+  for(const m of s.matchAll(/\$([^$]+)\$|(\s+)|([^\s$]+|\$)/g)){
+    if(m[2]){sp=true;continue}
+    out.push(m[1]!=null?{math:m[1],sp}:{text:m[3].replace(/\u0001/g,'$'),sp});sp=false;
+  }
+  return out;
+}
+const FONT='Montserrat, sans-serif';
+function layout(c,bl,f,BW){
+  const lines=[];let maxW=0;
+  const item=(tk,size,weight)=>{
+    const ex=size*.5;
+    if(tk.math!=null){const m=math(tk.math);if(m)return{m,w:m.w*ex,asc:(m.h-m.d)*ex,desc:m.d*ex,ex,sp:tk.sp};tk={text:'$'+tk.math+'$',sp:tk.sp}}
+    c.font=`${weight} ${size}px ${FONT}`;
+    return{text:tk.text,font:c.font,w:c.measureText(tk.text).width,asc:size*.78,desc:size*.24,sp:tk.sp};
+  };
+  const push=(items,size,gapAfter)=>{
+    const L={items,size,asc:Math.max(size*.78,...items.map(i=>i.asc)),desc:Math.max(size*.24,...items.map(i=>i.desc)),gap:size*.32+gapAfter};
+    L.w=items.reduce((a,i,k)=>a+i.w+(k&&i.sp?i.spw:0),0);maxW=Math.max(maxW,L.w);lines.push(L);
+  };
+  bl.forEach((b,bi)=>{
+    if(b.t==='gap'){lines.push({items:[],asc:0,desc:0,gap:f*.5,w:0});return}
+    const size=b.t==='h'?f*1.45:b.t==='eq'?f*1.3:f,weight=b.t==='h'?600:400,after=f*.3;
+    const tks=b.t==='eq'?[{math:'\\displaystyle '+b.tex,sp:false}]:tokens(b.s);
+    c.font=`${weight} ${size}px ${FONT}`;const spw=c.measureText(' ').width;
+    let cur=[],w=0;
+    for(const tk of tks){
+      const it=item(tk,size,weight);it.spw=spw;it.color=b.t==='h'?'acc':'ink';
+      const add=(cur.length&&it.sp?spw:0)+it.w;
+      if(cur.length&&w+add>BW){push(cur,size,0);cur=[];w=0;it.sp=false}
+      w+=(cur.length&&it.sp?spw:0)+it.w;cur.push(it);
+    }
+    if(cur.length)push(cur,size,after);
+  });
+  const total=lines.reduce((a,L,i)=>a+L.asc+L.desc+(i<lines.length-1?L.gap:0),0);
+  return{lines,total,maxW};
+}
+
+function drawText(c,W,H){
+  const text=$('txt').value,acc=st.acc,U=Math.min(W,H);
+  background(c,W,H,rng(hash(text.toLowerCase()+'|'+st.salt)),acc,[.5,.2,W>H?.62:.66]);
+  const bl=blocks(text.replace(/\s+$/,''));
+  while(bl.length&&bl[0].t==='gap')bl.shift();
+  const BW=W*(W>H?.78:.8),BH=H*.78;
+  let f=U*.075*((+st.tsz||100)/100),L;
+  for(;;){L=layout(c,bl,f,BW);if((L.total<=BH&&L.maxW<=BW)||f<U*.012)break;f*=.94}
+  let y=(H-L.total)/2;
+  c.textBaseline='alphabetic';c.textAlign='left';
+  for(const ln of L.lines){
+    const base=y+ln.asc;
+    let x=st.align==='left'?(W-BW)/2:(W-ln.w)/2;
+    ln.items.forEach((it,k)=>{
+      if(k&&it.sp)x+=it.spw;
+      if(it.m){if(it.m.ok)c.drawImage(it.m.img,x,base-it.asc,it.w,it.asc+it.desc)}
+      else{c.font=it.font;c.fillStyle=it.color==='acc'?acc:'#f2f2f2';c.fillText(it.text,x,base)}
+      x+=it.w;
+    });
+    y=base+ln.desc+ln.gap;
+  }
+}
+
+const fmtNow=()=>(st.mode==='text'?st.fmt:st.cfmt)||'square';
+const dims=big=>(SIZES[fmtNow()]||SIZES.square)[big?1:0];
+function draw(c,W,H){st.mode==='text'?drawText(c,W,H):drawCover(c,W,H)}
+
+function render(){
+  const [W,H]=dims(false);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  draw(ctx,W,H);
+  try{localStorage.setItem('covector',JSON.stringify(st));localStorage.setItem('covector-text',JSON.stringify({t:$('title').value,s:$('sub').value,x:$('txt').value}))}catch(e){}
+}
+window.covRender=render;
+
+function seg(el,list,key,sw){
+  el.innerHTML=list.map(([v,n])=>sw?`<button class="sw" data-v="${v}" title="${n}" aria-label="${n}" style="background:${v}"></button>`:`<button data-v="${v}">${n}</button>`).join('');
+  const mark=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st[key]));
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[key]=b.dataset.v;mark();ui();render()});mark();
+  marks.push(mark);
+}
+const marks=[];
+seg($('modes'),MODES,'mode');seg($('fmts'),FMTS,'fmt');seg($('cfmts'),FMTS,'cfmt');seg($('alns'),ALNS,'align');
+seg($('bgs'),BGS,'bg');seg($('accs'),ACCS,'acc',true);
+for(const id of['title','sub','txt'])$(id).addEventListener('input',render);
+// Fine-tune sliders, kept in this browser only. The last field says which mode shows the slider.
+const SL=[['bgk','Background strength (%)',30,250,5,BGK,''],['zoom','Content size (%)',80,160,1,ZOOM,'cover'],['bx','Bra left / right',-40,40,.5,0,'cover'],['ty','Title down / up',-150,150,1,0,'cover'],['tsz','Text size (%)',50,150,5,100,'text']];
+$('sliders').innerHTML=SL.map(([k,n,a,b,s,,m])=>`<div data-m="${m}"><label for="sl-${k}">${n}: <output id="sl-${k}-v">0</output></label><input type="range" id="sl-${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="0"></div>`).join('');
+const pos=()=>SL.forEach(([k,,,,,d])=>{const v=st[k]??d;$('sl-'+k).value=v;$('sl-'+k+'-v').textContent=v});
+function ui(){
+  const t=st.mode==='text';
+  $('coverf').hidden=t;$('textf').hidden=!t;
+  document.querySelectorAll('#sliders [data-m]').forEach(d=>d.hidden=!!d.dataset.m&&d.dataset.m!==st.mode);
+  const [W,H]=dims(true);$('dl').textContent=`Download PNG (${W===H?W+' px':W+' × '+H})`;
+}
+pos();ui();
+$('sliders').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;st[k]=+e.target.value;pos();render()});
+$('reset').addEventListener('click',()=>{SL.forEach(([k,,,,,d,m])=>{if(!m||m===st.mode)st[k]=d});pos();render()});
+$('shuf').addEventListener('click',()=>{st.salt=(st.salt||0)+1;render()});
+
+// Presets: named looks, kept in localStorage. The text and the shuffle are not part of a preset.
+const PKEYS=['bg','acc','align','fmt','cfmt',...SL.map(s=>s[0])];
+let presets=[];try{presets=JSON.parse(localStorage.getItem('covector-presets')||'[]')}catch(e){}
+const esc=s=>s.replace(/[&<>"]/g,ch=>'&#'+ch.charCodeAt(0)+';');
+function showPresets(){
+  $('presets').innerHTML=presets.length?presets.map((p,i)=>`<span class="pre"><button data-i="${i}">${esc(p.name)}</button><button data-del="${i}" aria-label="Delete ${esc(p.name)}">×</button></span>`).join(''):'<span class="hint" style="margin:0">No presets yet.</span>';
+  try{localStorage.setItem('covector-presets',JSON.stringify(presets))}catch(e){}
+}
+$('psave').addEventListener('click',()=>{
+  const name=$('pname').value.trim()||'Preset '+(presets.length+1),v={};
+  for(const k of PKEYS){const d=SL.find(s=>s[0]===k);v[k]=st[k]??(d?d[5]:undefined)}
+  const i=presets.findIndex(p=>p.name===name);i<0?presets.push({name,v}):presets[i]={name,v};
+  $('pname').value='';showPresets();$('msg').textContent='Saved preset '+name+'.';
+});
+$('presets').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del!=null){const p=presets.splice(+b.dataset.del,1)[0];showPresets();$('msg').textContent='Deleted preset '+p.name+'.';return}
+  const p=presets[+b.dataset.i];Object.assign(st,p.v);marks.forEach(m=>m());pos();ui();render();$('msg').textContent='Applied preset '+p.name+'.';
+});
+showPresets();
+
+let dlApi=null;
+window.claude?.use?.('downloads').then(d=>{dlApi=d}).catch(()=>{});
+// Phones and tablets: offer the share sheet (Gallery, Photos, messengers) and keep the image below for long-press saving.
+const touch=matchMedia('(pointer:coarse)').matches;
+let canShareFiles=false;
+try{canShareFiles=touch&&!!navigator.canShare?.({files:[new File([''],'x.png',{type:'image/png'})]})}catch(e){}
+$('share').hidden=!canShareFiles;
+// The last full-size image, reused while nothing has changed: a second tap on Share is then instant.
+let made=null;
+async function makeImage(){
+  await Promise.all([...mcache.values()].filter(Boolean).map(e=>e.p));
+  const key=JSON.stringify([st,$('title').value,$('sub').value,$('txt').value]);
+  if(made&&made.key===key)return made;
+  const [W,H]=dims(true),big=document.createElement('canvas');big.width=W;big.height=H;draw(big.getContext('2d'),W,H);
+  const first=st.mode==='text'?$('txt').value.split('\n').find(l=>l.trim())?.replace(/[#$\\]/g,''):$('title').value;
+  const tag={portrait:'-4x5',story:'-story'}[fmtNow()]||'';
+  const name=('covector-'+((first||'').trim()||st.mode)).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-+$/,'').slice(0,60)+tag+'.png';
+  const blob=await new Promise(res=>big.toBlob(res,'image/png'));
+  if(made)URL.revokeObjectURL(made.url);
+  made={key,name,blob,url:URL.createObjectURL(blob)};
+  return made;
+}
+$('share').addEventListener('click',async()=>{
+  $('msg').textContent='Preparing the image…';
+  const {name,blob,url}=await makeImage();
+  $('outimg').src=url;$('out').style.display='block';
+  try{
+    await navigator.share({files:[new File([blob],name,{type:'image/png'})],title:name});
+    $('msg').textContent='Shared '+name+'.';
+  }catch(e){
+    // NotAllowedError: preparing took too long for the browser to count it as your tap. The image is ready now.
+    $('msg').textContent=e.name==='AbortError'?'Sharing cancelled.':e.name==='NotAllowedError'?'The image is ready. Tap Share again.':'Sharing did not work here. Long-press the image below to save it.';
+  }
+});
+$('dl').addEventListener('click',async()=>{
+  const {name,blob,url}=await makeImage();
+  $('outimg').src=url;
+  if(dlApi){
+    try{await dlApi.save({filename:name,data:blob});$('msg').textContent='Saved '+name+(touch?'. You can also long-press the image below.':'.');$('out').style.display=touch?'block':'none';return}
+    catch(e){$('msg').textContent='Download was not completed. You can save the image below instead.'}
+  }else{
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    $('msg').textContent='If no download started, save the image below.';
+  }
+  $('out').style.display='block';
+});
+
+render();
+document.fonts.load('italic 500 112px "Cormorant Garamond"').then(()=>Promise.all(['600','500','400'].map(w=>document.fonts.load(w+' 40px Montserrat')))).then(render).catch(render);
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
+</body>
+</html>

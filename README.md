@@ -1,6 +1,6 @@
 # COVECTOR generator
 
-A one-page tool that makes cover art and slides for COVECTOR, Thomas Wening's techno artist identity. It draws the COVECTOR logo, the bra ⟨ψ| over the letter-spaced name, with a set title on a generated background. A text mode makes slides with headings, paragraphs and LaTeX maths. Everything is drawn on a canvas in the browser and saved as a PNG.
+A one-page tool that makes cover art and slides for COVECTOR, a techno artist identity. It draws the COVECTOR logo, the bra ⟨ψ| over the letter-spaced name, with a set title on a generated background. A text mode makes slides with headings, paragraphs and LaTeX maths. Everything is drawn on a canvas in the browser and saved as a PNG.
 
 ## Status
 
